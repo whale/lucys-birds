@@ -22,7 +22,7 @@ export function pretend() {
 
   async function database(req, url) {
     if (world.broken) return json({ message: "down" }, 500);
-    const table = url.pathname.split("/")[3], write = req.method !== "GET", schema = req.headers.get(write ? "content-profile" : "accept-profile");
+    const table = url.pathname.split("/")[3], write = !["GET", "HEAD"].includes(req.method), schema = req.headers.get(write ? "content-profile" : "accept-profile");
     if (schema !== "lucys_birds") return json({ message: "wrong schema" }, 406);
     const body = write && req.method !== "DELETE" ? await req.json() : null, one = req.headers.get("accept")?.includes("pgrst.object");
     const all = { birds: world.birds, collection: world.birds.map((b) => ({ ...b, audio_path: world.recordings.find((r) => r.bird_id === b.id)?.storage_path ?? null })), bird_recordings: world.recordings, unlock_attempts: world.tries }[table];
@@ -35,7 +35,9 @@ export function pretend() {
     if (req.method === "PATCH") rows.forEach((row) => Object.assign(row, body));
     if (req.method === "DELETE") rows.forEach((row) => all.splice(all.indexOf(row), 1));
     if (req.method !== "POST") return one ? (rows.length === 1 ? json(rows[0]) : json({ message: "not one row" }, 406)) : json(rows);
-    if (table === "birds" && world.birds.some((b) => b.sci_name === body.sci_name)) return json([]);
+    const known = table === "birds" && world.birds.find((b) => b.sci_name === body.sci_name);
+    if (known && req.headers.get("prefer")?.includes("ignore-duplicates")) return json([]);
+    if (known) return Object.assign(known, body), json(one ? known : [known]);
     const now = new Date().toISOString(), row = { ...(table === "birds" ? bird(world.birds.length + 10) : { id: ++tried, created_at: now }), ...body, ...(table === "birds" && { added_at: now }) };
     all.push(row);
     return json(one ? row : [row], 201);

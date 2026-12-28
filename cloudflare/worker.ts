@@ -55,9 +55,15 @@ async function answer(req: Request, env: Env, ctx: Ctx): Promise<Response> {
   const inner = new Request(req, { headers, redirect: "manual" });
   // Drawing a new bird takes up to two minutes. It goes on when the phone is locked, as on Vercel.
   // A plain Worker gets 30 seconds for that, an object 15 minutes.
-  if (url.pathname === "/api/add") return env.DRAWING.get(env.DRAWING.newUniqueId()).fetch(inner);
-  const typesCode = (req.method === "POST" && url.pathname === "/api/unlock") || (req.method === "DELETE" && url.pathname.startsWith("/api/bird/"));
+  const path = plain(url.pathname);
+  if (path === "/api/add") return env.DRAWING.get(env.DRAWING.newUniqueId()).fetch(inner);
+  const typesCode = (req.method === "POST" && path === "/api/unlock") || (req.method === "DELETE" && path.startsWith("/api/bird/"));
   return typesCode ? guess(inner, ip, env, ctx) : birds.fetch(inner, env, ctx);
+}
+
+/** The app also answers to "/api/%75nlock", so that has to count as "/api/unlock". */
+function plain(path: string): string {
+  try { return decodeURIComponent(path); } catch { return path; }
 }
 
 /**

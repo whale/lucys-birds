@@ -105,6 +105,16 @@ for (const [door, { opens, knock }] of Object.entries(doors)) test(`${door}: gue
   assert.match((await (await knock(right, home(1))).json()).error, /Wait an hour/);
   assert.equal((await knock(right, elsewhere(1))).status, opens);
 });
+test("another way of writing the address is counted too", async () => {
+  for (const [i, [method, path]] of [["POST", "/api/%75nlock"], ["DELETE", "/api/%62ird/no-such-bird"], ["DELETE", "/%61pi/bird/no-such-bird"]].entries()) {
+    const knock = () => at(birds + path, { ...post({ passcode: "111111" }, { "cf-connecting-ip": `2001:db8:1:c${i}::1` }), method });
+    for (let n = 0; n < 10; n++) assert.equal((await knock()).status, 401, path);
+    // The app would refuse too, but it asks the database first.
+    world.asked = [];
+    assert.deepEqual([path, (await knock()).status, world.asked], [path, 429, []]);
+  }
+});
+
 test("many addresses are no way around it, and a right code and Lucy's link still open", async () => {
   const { knock } = doors.unlocking, looked = async (ips) => (await Promise.all(ips.map((ip) => knock("111111", ip)))).filter((r) => r.status === 401).length;
   const many = (n, ip) => Array.from({ length: n }, (_, i) => ip(i)), hex = (i) => i.toString(16);

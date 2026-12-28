@@ -39,7 +39,7 @@ export async function compare({ ask, servers, say }) {
   const wrong = [], sides = [["Hover", HOVER], ["Cloudflare", servers]];
   for (const [side, list] of sides) for (const server of list) {
     const [chief] = await ask(server, "lesmith.me", "SOA").catch(() => []);
-    if (!list.includes(chief)) return say(`CAN'T TELL. Asked ${server}, and ${chief ? `the answer comes from ${chief}: this network answers in its place` : "nobody there knows lesmith.me"}. Don't change the name servers. ${chief ? "Run this on another network." : `See whether ${side} has the domain, then run this again.`}`), false;
+    if (!list.includes(chief)) return say(`CAN'T TELL. Asked ${server}, and ${chief ? `the answer comes from ${chief}: this network answers in its place` : "it doesn't say who looks after lesmith.me"}. Don't change the name servers. ${chief ? "Run this on another network." : `Run this on another network. If it stays like this, ${side} doesn't have the domain.`}`), false;
   }
   // Where a name only leads on to another one, a server may add what is there. That isn't ours to compare.
   for (const name of NAMES) for (const type of planned(name, "CNAME").length ? ["CNAME"] : TYPES) {

@@ -170,7 +170,7 @@ test("the name servers may only change when both sides say the same", async () =
   for (const [there, here] of [[RECORDS, [...hover, added]], [RECORDS, hover.filter((r) => r.type !== "MX")], [RECORDS, null]]) { const r = await run(there, here); assert.equal(r.good, false); assert.match(r.said, /Hover itself has something else/); }
   for (const there of [[...RECORDS, added], RECORDS.map((r) => (r.name === HOME && r.type === "A" ? { ...r, content: "104.16.0.1" } : r)), null]) assert.equal((await run(there)).good, false);
   // The network answers in the servers' place, with what is remembered from Hover, or from a server of its own. Everything would look right.
-  for (const [inCharge, says] of [[() => HOVER[0], /^CAN'T TELL. Asked ada.*comes from ns1\.hover\.com/], [() => "ns.some-network.example", /^CAN'T TELL. Asked ns1\.hover\.com.*some-network/], [() => servers[0], /^CAN'T TELL. Asked ns1/], [(at) => (at === servers[1] ? HOVER[0] : chief(at)), /^CAN'T TELL. Asked bob/], [(at) => (at === servers[1] ? "" : chief(at)), /nobody there knows lesmith\.me/]]) {
+  for (const [inCharge, says] of [[() => HOVER[0], /^CAN'T TELL. Asked ada.*comes from ns1\.hover\.com/], [() => "ns.some-network.example", /^CAN'T TELL. Asked ns1\.hover\.com.*some-network/], [() => servers[0], /^CAN'T TELL. Asked ns1/], [(at) => (at === servers[1] ? HOVER[0] : chief(at)), /^CAN'T TELL. Asked bob/], [(at) => (at === servers[1] ? "" : chief(at)), /doesn't say who looks after lesmith\.me/]]) {
     const r = await run(RECORDS, hover, inCharge);
     assert.equal(r.good, false); assert.match(r.said, says); assert.doesNotMatch(r.said, /THE SAME/);
   }
