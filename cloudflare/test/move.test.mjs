@@ -1,10 +1,12 @@
 // Publishing, the moves of the addresses and the comparison of the DNS, with a pretend Cloudflare, Vercel and clock. No real address is touched.
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { test } from "node:test";
 import { compare, HOVER, RECORDS } from "../dns.mjs";
 import { TRIAL } from "../look.mjs";
-import { publish } from "../publish.mjs";
+import { publish, runner } from "../publish.mjs";
 import { move } from "../switch.mjs";
 
 const id = (n) => `${String(n).repeat(8)}-1111-4111-8111-${String(n).repeat(12)}`;
@@ -71,6 +73,19 @@ test("nothing is published when something is wrong before, and nobody else's ver
   }
   const r = await publishing({ refuse: [`${id(1)}@100%`], broken: (version) => (version === id(2) ? { "/unlock": { status: 500 } } : {}) });
   assert.match(r.said, /^NOT RIGHT.*Tried to put/);
+});
+test("the public log holds nothing Cloudflare said", async () => {
+  const uuid = /[0-9a-f]{8}-[0-9a-f]{4}/;
+  for (const what of [{}, { empty: true }, { broken: (version) => (version === id(2) ? { "/unlock": { status: 500 } } : {}) }, { meanwhile: id(3) }, { refuse: [`${id(1)}@100%`], broken: (version) => (version === id(2) ? { "/unlock": { status: 500 } } : {}) }]) assert.doesNotMatch((await publishing(what)).said, uuid);
+  // A pretend Wrangler that says who the account belongs to, as the real one does when a key is refused.
+  const folder = mkdtempSync(join(tmpdir(), "birds-")), command = join(folder, "wrangler");
+  try {
+    for (const [words, why] of [["Authentication error [code: 10000] for Jane Sample's Account (jane@sample.invalid)", /Cloudflare refused the key/], ["Something else about Jane Sample", /the log|log is public/]]) {
+      writeFileSync(command, `#!/bin/sh\necho "${words}"; echo "${words}" >&2; exit 1\n`, { mode: 0o755 });
+      const said = [], run = runner({ command, folder, say: (text) => said.push(text) })(["versions", "upload"]);
+      assert.equal(run.ok, false); assert.match(said.join(), why); assert.doesNotMatch(said.join(), /Jane|sample|10000/i);
+    }
+  } finally { rmSync(folder, { recursive: true, force: true }); }
 });
 
 // ---- the addresses ----
@@ -143,7 +158,8 @@ test("the name servers may only change when both sides say the same", async () =
   /** A name server with these records: a name that has any doesn't get the one for "any other". */
   const server = (records) => (name, type) => { const own = records.filter((r) => r.name === name); return (own.length ? own : records.filter((r) => r.name.startsWith("*"))).filter((r) => r.type === type).map((r) => (r.type === "MX" ? `${r.priority} ${r.content}` : r.content)).sort(); };
   const hover = RECORDS.filter((r) => r.name !== WWW); // It has no record of its own there.
-  const run = async (there, here = hover) => { const said = []; const good = await compare({ servers, say: (text) => said.push(text), ask: async (at, name, type) => { const has = HOVER.includes(at) ? here : at === servers[0] ? RECORDS : there; if (!has) throw Object.assign(new Error(), { code: "ETIMEOUT" }); return server(has)(name, type); } }); return { good, said: said.join("\n") }; };
+  const chief = (at) => (HOVER.includes(at) ? HOVER[0] : servers[0]); // Each side names its first server, also when the second is asked.
+  const run = async (there, here = hover, inCharge = chief) => { const said = []; const good = await compare({ servers, say: (text) => said.push(text), ask: async (at, name, type) => { if (type === "SOA") return [inCharge(at)].filter(Boolean); const has = HOVER.includes(at) ? here : at === servers[0] ? RECORDS : there; if (!has) throw Object.assign(new Error(), { code: "ETIMEOUT" }); return server(has)(name, type); } }); return { good, said: said.join("\n") }; };
   const same = await run(RECORDS);
   assert.equal(same.good, true, same.said); assert.match(same.said, /^THE SAME/);
   for (const [gone, says] of RECORDS.filter((r) => r.name !== WWW).map((r) => [r, new RegExp(`Cloudflare \\(bob.*${r.type}: nothing`)])) {
@@ -153,4 +169,9 @@ test("the name servers may only change when both sides say the same", async () =
   const added = { type: "TXT", name: "_dmarc.lesmith.me", content: "v=dmarc1" };
   for (const [there, here] of [[RECORDS, [...hover, added]], [RECORDS, hover.filter((r) => r.type !== "MX")], [RECORDS, null]]) { const r = await run(there, here); assert.equal(r.good, false); assert.match(r.said, /Hover itself has something else/); }
   for (const there of [[...RECORDS, added], RECORDS.map((r) => (r.name === HOME && r.type === "A" ? { ...r, content: "104.16.0.1" } : r)), null]) assert.equal((await run(there)).good, false);
+  // The network answers in the servers' place, with what is remembered from Hover, or from a server of its own. Everything would look right.
+  for (const [inCharge, says] of [[() => HOVER[0], /^CAN'T TELL. Asked ada.*comes from ns1\.hover\.com/], [() => "ns.some-network.example", /^CAN'T TELL. Asked ns1\.hover\.com.*some-network/], [() => servers[0], /^CAN'T TELL. Asked ns1/], [(at) => (at === servers[1] ? HOVER[0] : chief(at)), /^CAN'T TELL. Asked bob/], [(at) => (at === servers[1] ? "" : chief(at)), /nobody there knows lesmith\.me/]]) {
+    const r = await run(RECORDS, hover, inCharge);
+    assert.equal(r.good, false); assert.match(r.said, says); assert.doesNotMatch(r.said, /THE SAME/);
+  }
 });

@@ -11,9 +11,10 @@ const wait = (ms) => new Promise((ok) => setTimeout(ok, ms));
 const bird = (id, sci_name, com_name) => ({ id, sci_name, com_name, added_at: "2026-01-02T00:00:00Z", lat: null, lon: null, place: null, art_url: null, flight_art_url: null, art_status: null });
 
 export function pretend() {
+  let tried = 0;
   const world = {
     /** `drawing`: what Gemini sends back, and how long it takes. */
-    drawing: null, drawingTakes: 0, blocked: new Set(), broken: false,
+    drawing: null, drawingTakes: 0, broken: false,
     birds: [bird(1, "Regulus satrapa", "Golden-crowned Kinglet"), bird(2, "Cyanocitta cristata", "Blue Jay")],
     recordings: [{ id: 1, bird_id: 2, storage_path: "2/song", duration_seconds: 5, created_at: "2026-01-03T00:00:00Z", is_primary: true }],
     tries: [], stored: new Map(), removed: [], drawn: [], asked: [], refused: [],
@@ -24,16 +25,19 @@ export function pretend() {
     const table = url.pathname.split("/")[3], write = req.method !== "GET", schema = req.headers.get(write ? "content-profile" : "accept-profile");
     if (schema !== "lucys_birds") return json({ message: "wrong schema" }, 406);
     const body = write && req.method !== "DELETE" ? await req.json() : null, one = req.headers.get("accept")?.includes("pgrst.object");
-    if (url.pathname.endsWith("/rpc/unlock_is_blocked")) return json(world.blocked.has(body.p_ip));
-    if (table === "unlock_attempts") return world.tries.push(body), json(undefined, 201);
-    const all = { birds: world.birds, collection: world.birds.map((b) => ({ ...b, audio_path: world.recordings.find((r) => r.bird_id === b.id)?.storage_path ?? null })), bird_recordings: world.recordings }[table];
+    const all = { birds: world.birds, collection: world.birds.map((b) => ({ ...b, audio_path: world.recordings.find((r) => r.bird_id === b.id)?.storage_path ?? null })), bird_recordings: world.recordings, unlock_attempts: world.tries }[table];
     if (!all) return json({ message: `no table ${table}` }, 404);
-    const rows = all.filter((row) => ["id", "sci_name", "bird_id"].every((c) => !url.searchParams.has(c) || `eq.${row[c]}` === url.searchParams.get(c)));
-    if (req.method === "GET") return json(rows);
-    if (req.method === "PATCH") return rows.forEach((row) => Object.assign(row, body)), json(undefined, 204);
-    if (req.method === "DELETE") return (world.birds = world.birds.filter((b) => !rows.includes(b))), json(undefined, 204);
-    let row = world.birds.find((b) => b.sci_name === body.sci_name);
-    if (row) Object.assign(row, body); else world.birds.push(row = { ...bird(world.birds.length + 10), ...body });
+    const rows = all.filter((row) => [...url.searchParams].every(([column, value]) => {
+      const [, how, want] = value.match(/^(eq|is|gt)\.(.*)$/s) ?? [];
+      return !how || (how === "gt" ? row[column] > want : String(row[column] ?? null) === want);
+    }));
+    if (req.method === "HEAD") return new Response(null, { headers: { "content-range": `*/${rows.length}` } });
+    if (req.method === "PATCH") rows.forEach((row) => Object.assign(row, body));
+    if (req.method === "DELETE") rows.forEach((row) => all.splice(all.indexOf(row), 1));
+    if (req.method !== "POST") return one ? (rows.length === 1 ? json(rows[0]) : json({ message: "not one row" }, 406)) : json(rows);
+    if (table === "birds" && world.birds.some((b) => b.sci_name === body.sci_name)) return json([]);
+    const now = new Date().toISOString(), row = { ...(table === "birds" ? bird(world.birds.length + 10) : { id: ++tried, created_at: now }), ...body, ...(table === "birds" && { added_at: now }) };
+    all.push(row);
     return json(one ? row : [row], 201);
   }
 

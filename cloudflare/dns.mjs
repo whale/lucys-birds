@@ -2,6 +2,7 @@
 // Before the name servers change at Hover, a chat on Whale's Mac runs this in this folder. It only asks, and needs no key:
 //   node cloudflare/dns.mjs <the two name servers Cloudflare gave lesmith.me>
 // It asks both sides' own servers, not what is remembered in between. "THE SAME" is the go for Hover, anything else is a stop.
+// Some networks answer in a server's place. So each one first says who is in charge of the domain. If that isn't its own side, it's "CAN'T TELL".
 import { Resolver } from "node:dns/promises";
 import { realpathSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -35,11 +36,15 @@ function planned(name, type) {
 
 /** `ask(server, name, type)` answers a sorted list of texts, or throws when the server doesn't answer. */
 export async function compare({ ask, servers, say }) {
-  const wrong = [];
+  const wrong = [], sides = [["Hover", HOVER], ["Cloudflare", servers]];
+  for (const [side, list] of sides) for (const server of list) {
+    const [chief] = await ask(server, "lesmith.me", "SOA").catch(() => []);
+    if (!list.includes(chief)) return say(`CAN'T TELL. Asked ${server}, and ${chief ? `the answer comes from ${chief}: this network answers in its place` : "nobody there knows lesmith.me"}. Don't change the name servers. ${chief ? "Run this on another network." : `See whether ${side} has the domain, then run this again.`}`), false;
+  }
   // Where a name only leads on to another one, a server may add what is there. That isn't ours to compare.
   for (const name of NAMES) for (const type of planned(name, "CNAME").length ? ["CNAME"] : TYPES) {
     const should = planned(name, type).join(", ") || "nothing";
-    for (const [side, list] of [["Hover", HOVER], ["Cloudflare", servers]]) for (const server of list) {
+    for (const [side, list] of sides) for (const server of list) {
       const has = await ask(server, name, type).then((found) => found.join(", ") || "nothing", (error) => `no answer (${error.code ?? error.name})`);
       if (has !== should) wrong.push(`${side} (${server}) says for ${name} ${type}: ${has}. In the list: ${should}.`);
     }
@@ -47,7 +52,7 @@ export async function compare({ ask, servers, say }) {
   const [hover, cloudflare] = ["Hover", "Cloudflare"].map((side) => wrong.filter((w) => w.startsWith(side)));
   for (const line of wrong) say(line);
   if (!wrong.length) say(`THE SAME, on all four servers, for ${NAMES.length} names. The name servers can change at Hover.`);
-  else if (hover.length) say("NOT THE SAME. Hover itself has something else than the list, or this network answers in its place. Settle that first: what Hover has counts. Don't change the name servers.");
+  else if (hover.length) say("NOT THE SAME. Hover itself has something else than the list. Settle that first: what Hover has counts. Don't change the name servers.");
   else if (cloudflare.length) say("NOT THE SAME. Hover is as in the list, Cloudflare isn't yet. Correct it there. Don't change the name servers.");
   return !wrong.length;
 }
@@ -57,6 +62,7 @@ export async function askServer(server, name, type) {
   const resolver = new Resolver({ timeout: 5000, tries: 3 });
   resolver.setServers(await new Resolver().resolve4(server));
   try {
+    if (type === "SOA") return [(await resolver.resolveSoa(name)).nsname.replace(/\.$/, "").toLowerCase()];
     const found = await resolver.resolve(name, type);
     return found.map((r) => (type === "MX" ? `${r.priority} ${r.exchange}` : type === "TXT" ? r.join("") : typeof r === "string" ? r : JSON.stringify(r)).replace(/\.$/, "").toLowerCase()).sort();
   } catch (error) {

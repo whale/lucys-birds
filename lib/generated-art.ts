@@ -169,7 +169,8 @@ export async function generateBirdArt({
     if (error) throw error;
     return { artUrl, flightArtUrl };
   } catch (cause) {
-    await supabase.from("birds").update({ art_status: "failed" }).eq("id", birdId);
+    // Unless somebody else has finished it meanwhile.
+    await supabase.from("birds").update({ art_status: "failed" }).eq("id", birdId).is("art_url", null);
     throw cause;
   }
 }

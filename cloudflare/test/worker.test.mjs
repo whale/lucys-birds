@@ -78,9 +78,7 @@ test("the gate is closed to strangers, whatever headers they send", async () => 
 
 test("the passcode opens it, and tries are counted by the address Cloudflare names", async () => {
   const wrong = await at(`${birds}/api/unlock`, post({ passcode: "111111" }, { "cf-connecting-ip": "192.0.2.7", "x-real-ip": "198.51.100.1", "x-forwarded-for": "198.51.100.2" }));
-  assert.deepEqual([wrong.status, world.tries], [401, [{ ip: "192.0.2.7", ok: false }]]);
-  world.blocked.add("192.0.2.7");
-  assert.equal((await at(`${birds}/api/unlock`, post({ passcode: SECRETS.GATE_PASSCODE }, { "cf-connecting-ip": "192.0.2.7", "x-real-ip": "198.51.100.1" }))).status, 429);
+  assert.deepEqual([wrong.status, world.tries.map(({ ip, ok }) => [ip, ok])], [401, [["192.0.2.7", false]]]);
   const cookie = await unlock(), headers = { cookie };
   assert.equal((await at(`${birds}/add`, { headers })).status, 200);
   assert.equal((await (await at(`${birds}/api/species?q=jay`, { headers })).text()).includes("Blue Jay"), true);
@@ -90,6 +88,43 @@ test("the passcode opens it, and tries are counted by the address Cloudflare nam
   assert.match(link.headers.get("set-cookie"), /^lb_pass=\d+\.[0-9a-f]{64};.*Secure; HttpOnly/i);
   const share = await at(`${birds}/api/share`, post({ text: "look https://merlinbirds.org/species/gockin" }, { "x-lb-key": SECRETS.GATE_LINK_KEY }));
   assert.deepEqual([share.status, (await share.json()).message], [200, "Golden-crowned Kinglet added to Lucy's birds"]);
+});
+
+const right = SECRETS.GATE_PASSCODE, elsewhere = (n) => `198.51.${n >> 8}.${n & 255}`;
+const doors = {
+  unlocking: { opens: 200, knock: (passcode, ip) => at(`${birds}/api/unlock`, post({ passcode }, { "cf-connecting-ip": ip })) },
+  removing: { opens: 404, knock: (passcode, ip) => at(`${birds}/api/bird/no-such-bird`, { ...post({ passcode }, { "cf-connecting-ip": ip }), method: "DELETE" }) },
+};
+for (const [door, { opens, knock }] of Object.entries(doors)) test(`${door}: guessing the code gets nowhere, and doesn't lock anybody else out`, async () => {
+  const net = door === "unlocking" ? "a" : "b", home = (n) => `2001:db8:1:${net}:${n.toString(16)}::1`; // one connection, many addresses
+  for (let n = 0; n < 15; n++) assert.equal((await knock(right, home(n))).status, opens, "right codes don't use up tries");
+  world.asked = [];
+  const answers = Object.groupBy(await Promise.all(Array.from({ length: 1000 }, (_, n) => knock("111111", home(n)))), (r) => r.status);
+  assert.deepEqual([answers[401]?.length <= 10, answers[401]?.length + answers[429]?.length], [true, 1000], JSON.stringify(Object.entries(answers).map(([k, v]) => [k, v.length])));
+  assert.ok(world.asked.length <= 100, `the flood reached the database: ${world.asked.length} calls`);
+  assert.match((await (await knock(right, home(1))).json()).error, /Wait an hour/);
+  assert.equal((await knock(right, elsewhere(1))).status, opens);
+});
+test("many addresses are no way around it, and a right code and Lucy's link still open", async () => {
+  const { knock } = doors.unlocking, looked = async (ips) => (await Promise.all(ips.map((ip) => knock("111111", ip)))).filter((r) => r.status === 401).length;
+  const many = (n, ip) => Array.from({ length: n }, (_, i) => ip(i)), hex = (i) => i.toString(16);
+  const opens = async (ip) => {
+    for (const door of Object.values(doors)) assert.equal((await door.knock(right, ip)).status, door.opens, ip);
+    assert.equal((await at(`${birds}/add?key=${SECRETS.GATE_LINK_KEY}`, { headers: { "cf-connecting-ip": "2001:db8:7:1::1" } })).headers.get("set-cookie")?.startsWith("lb_pass="), true);
+  };
+  // A whole /48, each guess from another /64 in it. Up to 100 on the whole site, some are counted already, then three.
+  const first = await looked(many(1000, (i) => `2001:db8:7:${hex(i)}::1`));
+  assert.ok(first <= 103, `${first} were looked at`);
+  assert.equal(await looked(many(300, (i) => `2001:db8:7:${hex(5000 + i)}::1`)), 0);
+  await opens("2001:db8:8:1::1"); await opens("192.0.2.200");
+  // A whole /32, each guess from another /48 in it. Up to 300 on the whole site, then three.
+  const second = await looked(many(1000, (i) => `2001:db9:${hex(i)}::1`));
+  assert.ok(second <= 203, `${second} were looked at`);
+  assert.equal(await looked(many(300, (i) => `2001:db9:${hex(5000 + i)}::1`)), 0);
+  assert.equal(await looked(many(300, (i) => `198.18.${i % 250}.${i >> 2}`)), 3);
+  await opens("2001:dba::1"); await opens("192.0.2.200");
+  const late = await doors.removing.knock(right, "2001:db9:1::1");
+  assert.deepEqual([late.status, /Wait a day/.test((await late.json()).error)], [429, true]);
 });
 
 test("a known bird is added at once, and its song goes straight to storage", async () => {

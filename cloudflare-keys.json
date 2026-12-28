@@ -3,8 +3,8 @@
   "secrets": [
     { "name": "SUPABASE_URL", "from": ".env.local on the Mac, or the vault. Vercel doesn't show it" },
     { "name": "SUPABASE_SERVICE_ROLE_KEY", "from": ".env.local on the Mac, or the vault. Vercel doesn't show it" },
-    { "name": "GATE_SECRET", "from": ".env.local on the Mac, or the vault. Vercel doesn't show it", "note": "If it can't be found: a new long random one. Every phone that is unlocked then has to unlock again" },
-    { "name": "GATE_LINK_KEY", "from": ".env.local on the Mac, or the vault. Vercel doesn't show it", "note": "If it can't be found: a new random one of at least 24 characters. Lucy's saved link and her Shortcut then need it" },
+    { "name": "GATE_SECRET", "from": "A new long random one", "note": "Always new together with a new passcode, or phones stay signed in for up to 90 days" },
+    { "name": "GATE_LINK_KEY", "from": "The vault, or .env.local on the Mac. Vercel doesn't show it", "note": "Has to be the one in use, or Lucy's saved link and her Shortcut stop. docs/CLOUDFLARE.md has the test" },
     { "name": "GATE_PASSCODE", "from": "A new one, chosen by Whale", "note": "Six digits" },
     { "name": "GEMINI_API_KEY", "from": ".env.local on the Mac, or the vault. Vercel doesn't show it" }
   ],

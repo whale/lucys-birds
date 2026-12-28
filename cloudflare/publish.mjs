@@ -1,6 +1,7 @@
 // Puts the build on Cloudflare (.github/workflows/publish.yml): uploads it as a new version, switches it on, looks at the
 // sites like a stranger, and puts the earlier version back if anything is wrong. It never moves an address.
-// The key it runs with opens this one Worker and nothing else.
+// The key it runs with opens this one Worker and nothing else. The log is public, so nothing Cloudflare or Wrangler says goes
+// into it, not even a refusal: that can hold the account's name. Only this file's own words do.
 import { spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -74,30 +75,28 @@ export async function publish({ wrangler, ask, say, wait, commit }) {
   if (live() !== before) return stop("Not published. Someone else changed the live version meanwhile. Run this again.");
   // A first version takes longer to reach everywhere.
   const wrong = on(fresh, commit) ? await settled((version) => version === fresh, { hurry: true, tries: first ? 60 : 24 }) : "Cloudflare didn't confirm the switch";
-  if (!wrong) return say(`Live from ${commit}, seen at ${[TRIAL.slice(8), ...moved].join(", ")}. Before it: ${first ? "the empty Worker" : before}.`), true;
+  if (!wrong) return say(`Live from ${commit}, seen at ${[TRIAL.slice(8), ...moved].join(", ")}. Before it: ${first ? "the empty Worker" : "an earlier version"}.`), true;
   const now = live();
-  if (now && now !== fresh && now !== before) return stop(`NOT RIGHT: ${wrong}. Someone else switched to ${now}, so it was left alone.`);
+  if (now && now !== fresh && now !== before) return stop(`NOT RIGHT: ${wrong}. Someone else switched to another version meanwhile, so it was left alone.`);
   const back = on(before, "Back to the earlier version"), after = await settled((version) => version !== fresh, { see: first ? lookEmpty : everywhere });
-  if (after || (!back && live() !== before)) return stop(`NOT RIGHT: ${wrong}. Tried to put ${before} back, but ${after || "Cloudflare didn't confirm that either"}. Look at it now.`);
-  return stop(`Not published: ${wrong}. ${first ? "The empty Worker is back." : `The earlier version ${before} is back and works.`}`);
+  if (after || (!back && live() !== before)) return stop(`NOT RIGHT: ${wrong}. Tried to put the earlier version back, but ${after || "Cloudflare didn't confirm that either"}. Look at it now.`);
+  return stop(`Not published: ${wrong}. ${first ? "The empty Worker is back." : "The earlier version is back and works."}`);
 }
 
-if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
-  const say = (text) => console.log(text), wait = (ms) => new Promise((done) => setTimeout(done, ms));
-  if (!process.env.CLOUDFLARE_API_TOKEN) {
-    say("::notice::Nothing was published: the key for this Worker is not in GitHub yet. See docs/CLOUDFLARE.md.");
-    process.exit(0);
-  }
-  const folder = mkdtempSync(join(tmpdir(), "birds-"));
+/** Runs Wrangler, reads its report, and never passes on what it says. */
+export function runner({ command, folder, say }) {
   let runs = 0;
-  const wrangler = (args) => {
+  return (args) => {
     const report = join(folder, `${runs++}.ndjson`);
-    const run = spawnSync("node_modules/.bin/wrangler", args, {
+    const run = spawnSync(command, args, {
       encoding: "utf8", timeout: 600_000, maxBuffer: 1e8,
       env: { ...process.env, WRANGLER_OUTPUT_FILE_PATH: report, WRANGLER_SEND_METRICS: "false", WRANGLER_HIDE_BANNER: "true", NO_COLOR: "1", CI: "1" },
     });
     const ok = run.status === 0 && !run.error;
-    if (!ok) say(`wrangler ${args.slice(0, 2).join(" ")} failed:\n${(run.stdout + run.stderr).trim().slice(-2500)}`);
+    if (!ok) {
+      const why = run.error ? "it didn't start, or took longer than ten minutes" : /\b(10000|9109)\b|authentication|unauthori[sz]ed/i.test(run.stdout + run.stderr) ? "Cloudflare refused the key" : "the reason isn't shown here, because this log is public";
+      say(`wrangler ${args.slice(0, 2).join(" ")} failed: ${why}.`);
+    }
     let version = "", switched = false;
     try {
       for (const line of readFileSync(report, "utf8").trim().split("\n")) {
@@ -108,6 +107,16 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     } catch { /* no report: nothing happened that counts */ }
     return { ok, out: run.stdout, version, switched };
   };
+}
+
+if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const say = (text) => console.log(text), wait = (ms) => new Promise((done) => setTimeout(done, ms));
+  if (!process.env.CLOUDFLARE_API_TOKEN) {
+    say("::notice::Nothing was published: the key for this Worker is not in GitHub yet. See docs/CLOUDFLARE.md.");
+    process.exit(0);
+  }
+  const folder = mkdtempSync(join(tmpdir(), "birds-"));
+  const wrangler = runner({ command: "node_modules/.bin/wrangler", folder, say });
   const good = await publish({ wrangler, ask: get, say, wait, commit: (process.env.GITHUB_SHA ?? "an unnamed commit").slice(0, 12) });
   rmSync(folder, { recursive: true, force: true });
   process.exit(good ? 0 : 1);

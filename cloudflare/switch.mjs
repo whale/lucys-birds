@@ -114,7 +114,7 @@ if (process.argv[1] && realpathSync(process.argv[1]) === fileURLToPath(import.me
     try {
       const res = await fetch(`https://api.cloudflare.com/client/v4${path}`, { method, headers: { authorization: `Bearer ${key}`, "content-type": "application/json" }, body: body && JSON.stringify(body), redirect: "error", signal: AbortSignal.timeout(20_000) });
       const answer = await res.json().catch(() => ({}));
-      return { ok: res.ok && answer.success === true, result: answer.result, why: [res.status, ...(answer.errors ?? []).map((e) => `${e.code} ${e.message}`)].join(", ") };
+      return { ok: res.ok && answer.success === true, result: answer.result, why: [res.status, ...(answer.errors ?? []).map((e) => `code ${Number(e.code)}`)].join(", ") };
     } catch { return { ok: false, why: "no answer" }; }
   };
   const wait = (ms) => new Promise((done) => setTimeout(done, ms));

@@ -4,7 +4,7 @@
 `birds.lesmith.me` is this Next.js app, built by `@opennextjs/cloudflare`; `lesmith.me` is the folder `lessmith-site/`, file for file;
 `www.lesmith.me` leads on to it. The database, the songs and the drawn pictures stay at Supabase.
 
-**What is live at Vercel** (looked up 2026-12-28): the birds are commit `d16aa6d` of `chore/move-db-to-belly`, published by hand on 2026-11-09. `lesmith.me` is `lessmith-site/` as it is here.
+**What is live at Vercel** (looked up 2026-12-28): the birds are commit `d16aa6d` of `chore/move-db-to-belly`, published by hand on 2026-11-09, and pull request #8 on top once that is published. `lesmith.me` is `lessmith-site/` as it is here.
 The move changes nothing visitors see. The motion system (`306ce69`) never went live, so it waits on `feat/motion-system` and isn't in here.
 
 **Nobody merges anything into `avian-visitors`.** It is Vercel's production branch: whatever builds there replaces the live site by itself. The two builds there so far failed (2026-11-02 and 2026-11-17), and that is
@@ -22,18 +22,31 @@ collection:** what is added there is added for everybody.
 
 **Keys.** The Worker holds the six in `cloudflare-keys.json`, GitHub one that opens this Worker only. Names only, never a value, in this public repository.
 
-At Vercel the values are "sensitive": they can be replaced there, but nobody can read them. So look in `.env.local` in the project's folder on the Mac first, then in the vault. What isn't in either:
+At Vercel the values are "sensitive": they can be replaced there, but nobody can read them. So they come from somewhere else:
 
-| Value | Without the old one |
+| Value | Where from |
 |---|---|
-| `GATE_SECRET` | Make a new long random one. It signs the 90-day sign-in, so every phone has to unlock once more: Lucy's by opening her link, others with the passcode |
-| `GATE_LINK_KEY` | Make a new random one of at least 24 characters. Lucy's saved link and her Shortcut stop until both have it |
-| `GATE_PASSCODE` | Choose a new one, six digits, and tell whoever adds birds |
-| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Read them at Supabase, in the project's API settings. It has to be the shared Belly project, not the old one that only had the birds. Don't replace the key there: other sites use it too |
-| `GEMINI_API_KEY` | Make another one in Google AI Studio |
+| `GATE_LINK_KEY` | **The one in use has to stay**, or Lucy's saved link and her Shortcut stop. The vault has one ("lucys-birds - GATE_LINK_KEY"), and so may `.env.local` in the project's folder on the Mac. The test below says whether it is the right one |
+| `GATE_PASSCODE` | A new one, six digits |
+| `GATE_SECRET` | A new long random one, always together with a new passcode. It signs the 90-day sign-in: with the old one, whoever is signed in stays so for up to 90 days, new passcode or not |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | `.env.local`, or Supabase, in the project's API settings. It has to be the shared Belly project, not the old one that only had the birds. Don't replace the key there: other sites use it too |
+| `GEMINI_API_KEY` | `.env.local`, or another one from Google AI Studio |
 
-New gate values cost Lucy nothing extra: her sign-in and her link belong to `lucys-birds.vercel.app`, so she needs a new link for `birds.lesmith.me` anyway (step 6).
-New ones go on the Worker only. Vercel keeps its own until it is deleted, and her old link works there until then.
+**Is it the right link key?** With `GATE_LINK_KEY` from the vault, this says yes or no for each address. It only asks for the list of species, so it adds and removes nothing, and it shows and logs no key:
+
+    for host in birds.lesmith.me lucys-birds.vercel.app lucys-birds.label-guide.workers.dev; do
+      case $(printf 'x-lb-key: %s' "$GATE_LINK_KEY" | curl -s -o /dev/null -w '%{http_code}' -H @- "https://$host/api/species?q=x") in
+        200) echo "$host: yes";; 401) echo "$host: no";; *) echo "$host: can't tell";; esac; done
+
+A "yes" at the first two means it is the key in Lucy's link. The third says the same once the Worker has its values, and it has to say yes before any address moves.
+If it is "no" at Vercel, the key in use is only in Lucy's link itself: take it from there.
+
+**What Lucy notices of a new passcode:** she is signed out once. She opens her saved link and is signed in again, without typing anything. Her Shortcut goes on as before. Only for removing a bird does she need the new passcode.
+Everybody else types the new one once.
+
+**Guessing the passcode.** A visitor has ten wrong ones an hour, one home counting as one visitor. After 100 wrong ones on the whole site in a day it is three a day, and a whole block of addresses (a /48) counts as one visitor. After 300 it is a wider block still (a /32).
+So nobody can lock out others, except in their own block, and Lucy's link always opens. What is left: somebody with addresses in many separate blocks has three guesses a day from each. With a thousand such blocks that is 3,000 of a million codes a day.
+The Worker counts in the Durable Object named "tries", before a code is looked at. The app counts too, in the database, as it does at Vercel, but without the wider blocks.
 
 ## What Hover has today
 
@@ -67,7 +80,7 @@ A chat on Whale's Mac does all of it, except step 4. Nothing before step 5 chang
    values, and GitHub's key. Then it adds `lesmith.me` to Cloudflare (free plan) with exactly the records above, and the routes `lesmith.me/*`, `www.lesmith.me/*`
    and `birds.lesmith.me/*` to the Worker. A route does nothing while its record isn't proxied.
 2. Merge into `feat/upload-first-rebuild`. The live site at Vercel stays as it is: from this branch Vercel only makes previews. The run has to end with "Live from …". Open the trial address on a phone: the birds, one bird, the map, and that "add" asks for the code.
-3. Compare both sides, with the two name servers that Cloudflare gave the domain. **Only "THE SAME" is a go:**
+3. Compare both sides, with the two name servers that Cloudflare gave the domain. **Only "THE SAME" is a go.** "CAN'T TELL" means that this network answers in the servers' place: use another one, such as a phone's.
 
        node cloudflare/dns.mjs <first>.ns.cloudflare.com <second>.ns.cloudflare.com
 
@@ -82,7 +95,7 @@ A chat on Whale's Mac does all of it, except step 4. Nothing before step 5 chang
    Run them in the background and allow 25 minutes each. Without `--go` a line only looks. "Not moved" means it went back by itself. For `www` that is most likely the certificate, which can take
    [up to a day](https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/enable-universal-ssl/): try again later. The others refuse until `www` is right.
    "This key doesn't show lesmith.me": the shared key isn't allowed there. Then the Mac program has to run the same `move` with its sign-in.
-6. Lucy's saved link and her Shortcut have to say `birds.lesmith.me`, not `lucys-birds.vercel.app`, with the `GATE_LINK_KEY` the Worker has. She opens the new link once and is signed in for 90 days. Is there mail (see above)? Send one.
+6. Lucy's saved link and her Shortcut have to say `birds.lesmith.me`, not `lucys-birds.vercel.app`, with the same key. She opens the new link once and is signed in for 90 days. Is there mail (see above)? Send one.
 7. After two quiet weeks, in this order: delete the record `*`, or anyone could take such a name at Vercel for themselves. Then the Vercel projects `lucys-birds` and `lessmith-home`.
    Remove no database connection there before it is clear who owns the database.
 
