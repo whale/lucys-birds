@@ -33,6 +33,8 @@ jobs:
         with:
           node-version: 22.24.0
       - run: corepack enable && pnpm install --frozen-lockfile --ignore-scripts
+      - name: No place finer than the 0.1-degree grid gets through
+        run: pnpm test
       - run: pnpm cf:build
       - name: Test on Cloudflare's own runtime, against made-up services
         timeout-minutes: 15

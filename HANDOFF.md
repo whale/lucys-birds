@@ -22,7 +22,7 @@ pnpm illustrations   # only if public/illustrations is missing
 pnpm dev             # http://localhost:3000
 ```
 
-`.env.local` already exists locally and is gitignored. If it's ever lost, `.env.example` lists every variable; the Supabase values come from the project's API settings, and `GATE_PASSCODE` is `708600`.
+`.env.local` already exists locally and is gitignored. If it's ever lost, `.env.example` lists every variable; the Supabase values come from the project's API settings, and `GATE_PASSCODE` is kept in the Vercel project's settings (`lucys-birds` → Settings → Environment Variables).
 
 ## Links you'll want
 

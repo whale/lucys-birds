@@ -101,6 +101,16 @@ test("a known bird is added at once, and its song goes straight to storage", asy
 const drawing = () => sharp({ create: { width: 1024, height: 1024, channels: 3, background: "#fcfcfb" } }).composite([{ input: "public/illustrations/regulus-satrapa.png" }]).png().toBuffer();
 const penguin = { sciName: "Spheniscus demersus", comName: "x" };
 
+test("the Worker rounds a place too, whatever the phone sends", async () => {
+  const fine = { lat: 12.34567, lon: -45.67891 };
+  const res = await at(`${birds}/api/add`, post({ sciName: "Regulus satrapa", comName: "x", ...fine, place: "12 Example Street, Sampletown, Samplestate 01234" }, { cookie: await unlock() }));
+  assert.equal(res.status, 200);
+  assert.deepEqual([world.birds[0].lat, world.birds[0].lon, world.birds[0].place], [12.3, -45.7, "Sampletown, Samplestate"]);
+  // The map service isn't in this world, so the name falls back to the grid point.
+  assert.deepEqual(await (await at(`${birds}/api/location?lat=${fine.lat}&lon=${fine.lon}`)).json(), { label: "12.3, -45.7" });
+  assert.match(world.refused[0], /^https:\/\/nominatim\.openstreetmap\.org\/reverse\?format=jsonv2&lat=12\.3&lon=-45\.7&/);
+});
+
 test("a new bird is drawn twice, cut out and stored", async () => {
   world.drawing = await drawing();
   const res = await at(`${birds}/api/add`, post(penguin, { cookie: await unlock() }));

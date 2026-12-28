@@ -9,6 +9,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "test": "node --test test/*.test.mjs",
     "illustrations": "node scripts/build-illustrations.mjs",
     "cf:build": "opennextjs-cloudflare build && mkdir -p .open-next/assets/lesmith.me && cp cloudflare/_headers .open-next/assets/ && cp -R lessmith-site/index.html lessmith-site/styles.css lessmith-site/assets .open-next/assets/lesmith.me/",
     "cf:test": "node --test --test-force-exit cloudflare/test/*.test.mjs"
