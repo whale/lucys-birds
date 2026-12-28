@@ -1,11 +1,16 @@
 import { NextResponse } from "next/server";
+import { onEarth, toGrid } from "@/lib/grid";
+
+// Names the town nearest to a point on the 0.1-degree grid. The exact spot is
+// rounded away before anything else happens, so neither the map service nor the
+// name that comes back knows more than the grid does.
 
 export async function GET(request: Request) {
   const url = new URL(request.url);
-  const lat = Number(url.searchParams.get("lat"));
-  const lon = Number(url.searchParams.get("lon"));
+  const lat = toGrid(Number(url.searchParams.get("lat")));
+  const lon = toGrid(Number(url.searchParams.get("lon")));
 
-  if (!Number.isFinite(lat) || !Number.isFinite(lon))
+  if (!onEarth(lat, lon))
     return NextResponse.json({ error: "Invalid location." }, { status: 400 });
 
   try {
@@ -17,11 +22,10 @@ export async function GET(request: Request) {
     const data = await response.json();
     const address = data.address ?? {};
     const label = [
-      address.neighbourhood || address.suburb || address.city_district,
       address.city || address.town || address.village || address.county,
       address.state,
     ].filter(Boolean).filter((part, index, list) => list.indexOf(part) === index).join(", ");
-    return NextResponse.json({ label: label || data.display_name || `${lat}, ${lon}` });
+    return NextResponse.json({ label: label || `${lat}, ${lon}` });
   } catch {
     return NextResponse.json({ label: `${lat}, ${lon}` });
   }

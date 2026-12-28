@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import { toGrid } from "@/lib/grid";
 import { perchedSrc } from "@/lib/species-paths";
 import { BirdArt } from "../bird-art";
 import { ArrowLeft, Feather, X } from "lucide-react";
@@ -79,9 +80,10 @@ export default function AddPage() {
     setError(null);
     navigator.geolocation.getCurrentPosition(
       async (position) => {
+        // Rounded before it leaves the phone. The exact spot stays here.
         const nextCoords = {
-          lat: Number(position.coords.latitude.toFixed(5)),
-          lon: Number(position.coords.longitude.toFixed(5)),
+          lat: toGrid(position.coords.latitude),
+          lon: toGrid(position.coords.longitude),
         };
         setCoords(nextCoords);
         setPlace(`${nextCoords.lat}, ${nextCoords.lon}`);

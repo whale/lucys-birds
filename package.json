@@ -8,6 +8,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
+    "test": "node --test test/*.test.mjs",
     "illustrations": "node scripts/build-illustrations.mjs"
   },
   "dependencies": {
