@@ -1,12 +1,12 @@
 {
   "project": "lucys-birds",
   "secrets": [
-    { "name": "SUPABASE_URL", "from": "Vercel project lucys-birds, or .env.local on the Mac" },
-    { "name": "SUPABASE_SERVICE_ROLE_KEY", "from": "Vercel project lucys-birds, or .env.local on the Mac" },
-    { "name": "GATE_SECRET", "from": "Vercel project lucys-birds", "note": "The same as there, or every phone that is unlocked has to unlock again" },
-    { "name": "GATE_LINK_KEY", "from": "Vercel project lucys-birds", "note": "The same as there, or Lucy's saved link and her Shortcut stop" },
-    { "name": "GATE_PASSCODE", "from": "Vercel project lucys-birds" },
-    { "name": "GEMINI_API_KEY", "from": "Vercel project lucys-birds, or .env.local on the Mac" }
+    { "name": "SUPABASE_URL", "from": ".env.local on the Mac, or the vault. Vercel doesn't show it" },
+    { "name": "SUPABASE_SERVICE_ROLE_KEY", "from": ".env.local on the Mac, or the vault. Vercel doesn't show it" },
+    { "name": "GATE_SECRET", "from": ".env.local on the Mac, or the vault. Vercel doesn't show it", "note": "If it can't be found: a new long random one. Every phone that is unlocked then has to unlock again" },
+    { "name": "GATE_LINK_KEY", "from": ".env.local on the Mac, or the vault. Vercel doesn't show it", "note": "If it can't be found: a new random one of at least 24 characters. Lucy's saved link and her Shortcut then need it" },
+    { "name": "GATE_PASSCODE", "from": "A new one, chosen by Whale", "note": "Six digits" },
+    { "name": "GEMINI_API_KEY", "from": ".env.local on the Mac, or the vault. Vercel doesn't show it" }
   ],
   "github": [
     { "name": "CLOUDFLARE_API_TOKEN", "from": "made by the Mac program of whale/roundhouse", "note": "Opens the Worker lucys-birds and nothing else. The only key in GitHub" }

@@ -2,7 +2,7 @@ import { NextResponse } from "next/server";
 import { RECORDINGS_BUCKET, serviceClient } from "@/lib/supabase";
 import { findSpecies } from "@/lib/species";
 import { generateBirdArt } from "@/lib/generated-art";
-import { coarsePlace, toGrid } from "@/lib/grid";
+import { coarsePlace, isExactSpot, onEarth, toGrid } from "@/lib/grid";
 
 // Add a bird to the collection, and if a song came with it, hand back a
 // one-time link to upload it straight to storage.
@@ -54,7 +54,25 @@ export async function POST(request: Request) {
     );
   }
 
-  const place = coarsePlace(body.place);
+  // This page is public, so nothing finer than the 0.1-degree grid is stored.
+  const located = body.lat != null || body.lon != null;
+  if (located && !onEarth(body.lat, body.lon)) {
+    return NextResponse.json(
+      { error: "That location didn't come through right. You can name the town instead." },
+      { status: 400 },
+    );
+  }
+  const typed = typeof body.place === "string" ? body.place : "";
+  if (isExactSpot(typed)) {
+    return NextResponse.json(
+      {
+        error:
+          "Just the town and state, please: an address or a map link would show everyone the exact spot.",
+      },
+      { status: 400 },
+    );
+  }
+  const place = coarsePlace(typed);
 
   const supabase = serviceClient();
 
@@ -74,9 +92,8 @@ export async function POST(request: Request) {
         com_name: species.com,
         // Only overwrite a location when one was actually supplied, so
         // re-adding a bird to attach a song doesn't wipe where she found it.
-        // Rounded here, whatever the phone sent: the database never holds the
-        // exact spot.
-        ...(Number.isFinite(body.lat) && Number.isFinite(body.lon)
+        // Rounded here, whatever the phone sent.
+        ...(located
           ? { lat: toGrid(body.lat as number), lon: toGrid(body.lon as number) }
           : {}),
         ...(place ? { place } : {}),

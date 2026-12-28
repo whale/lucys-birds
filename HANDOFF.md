@@ -9,7 +9,7 @@ Practical detail for picking this up cold. Read `STATUS.md` first for what's don
 | Live site | https://lucys-birds.vercel.app |
 | Repo | https://github.com/whale/lucys-birds (**public** — forks of public repos always are) |
 | Branch | `feat/upload-first-rebuild`, pushed, no PR |
-| Vercel | project `lucys-birds`, team `hi-whalefyi's projects` |
+| Vercel | project `lucys-birds`, team `hi-whalefyi's projects`. Its production branch is `avian-visitors`: whatever builds there replaces the live site by itself, so **nobody merges anything into it** |
 | Supabase | project `lucys-birds`, ref `elmxrscgpdtiqgpltchm`, us-east-1 |
 | Local | `~/Projects/lucys-birds` |
 
@@ -22,7 +22,7 @@ pnpm illustrations   # only if public/illustrations is missing
 pnpm dev             # http://localhost:3000
 ```
 
-`.env.local` already exists locally and is gitignored. If it's ever lost, `.env.example` lists every variable; the Supabase values come from the project's API settings, and `GATE_PASSCODE` is kept in the Vercel project's settings (`lucys-birds` → Settings → Environment Variables).
+`.env.local` already exists locally and is gitignored. If it's ever lost, `.env.example` lists every variable; the Supabase values come from the project's API settings, and `GATE_PASSCODE` is a setting of the Vercel project `lucys-birds`, where it can be replaced but not read. If it isn't in the vault either, choose a new one.
 
 ## Links you'll want
 

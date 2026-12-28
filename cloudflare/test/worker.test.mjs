@@ -103,7 +103,7 @@ const penguin = { sciName: "Spheniscus demersus", comName: "x" };
 
 test("the Worker rounds a place too, whatever the phone sends", async () => {
   const fine = { lat: 12.34567, lon: -45.67891 };
-  const res = await at(`${birds}/api/add`, post({ sciName: "Regulus satrapa", comName: "x", ...fine, place: "12 Example Street, Sampletown, Samplestate 01234" }, { cookie: await unlock() }));
+  const res = await at(`${birds}/api/add`, post({ sciName: "Regulus satrapa", comName: "x", ...fine, place: "Old Quarter, Sampletown, Samplestate" }, { cookie: await unlock() }));
   assert.equal(res.status, 200);
   assert.deepEqual([world.birds[0].lat, world.birds[0].lon, world.birds[0].place], [12.3, -45.7, "Sampletown, Samplestate"]);
   // The map service isn't in this world, so the name falls back to the grid point.

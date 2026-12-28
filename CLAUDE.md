@@ -6,7 +6,7 @@ Inherits `~/Projects/CLAUDE.md` and the global rules. This file covers what's sp
 
 A **public showcase** of the birds Lucy (15) has collected, with their songs. She sends the link to people; they look and listen.
 
-Live at https://birds.lesmith.me, on Vercel until the move to Cloudflare. How it runs, publishes, moves and goes back: `docs/CLOUDFLARE.md`. Forked from AvianVisitors, then gutted — see `README.md`.
+Live at https://birds.lesmith.me, on Vercel until the move to Cloudflare. How it runs, publishes, moves and goes back: `docs/CLOUDFLARE.md`. **Never merge into `avian-visitors`:** what builds there replaces the live site by itself. Forked from AvianVisitors, then gutted — see `README.md`.
 
 **Working name.** Don't get attached to "Lucy's Birds" in copy or filenames.
 

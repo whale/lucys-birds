@@ -4,6 +4,12 @@
 `birds.lesmith.me` is this Next.js app, built by `@opennextjs/cloudflare`; `lesmith.me` is the folder `lessmith-site/`, file for file;
 `www.lesmith.me` leads on to it. The database, the songs and the drawn pictures stay at Supabase.
 
+**What is live at Vercel** (looked up 2026-12-28): the birds are commit `d16aa6d` of `chore/move-db-to-belly`, published by hand on 2026-11-09. `lesmith.me` is `lessmith-site/` as it is here.
+The move changes nothing visitors see. The motion system (`306ce69`) never went live, so it waits on `feat/motion-system` and isn't in here.
+
+**Nobody merges anything into `avian-visitors`.** It is Vercel's production branch: whatever builds there replaces the live site by itself. The two builds there so far failed (2026-11-02 and 2026-11-17), and that is
+the only reason the site is still up. It is also the repository's default branch, so pull requests aim at it unless they are told otherwise, Dependabot's too.
+
 What is different from Vercel:
 - **Cutting out a new drawing** is plain JavaScript (`lib/cutout.ts`), because sharp can't run there. The tests hold it against sharp.
 - **Drawing a new bird** takes up to two minutes. It runs in a Durable Object, so it goes on when the phone is locked.
@@ -15,6 +21,19 @@ The trial address is `https://lucys-birds.label-guide.workers.dev`, and Lucy's f
 collection:** what is added there is added for everybody.
 
 **Keys.** The Worker holds the six in `cloudflare-keys.json`, GitHub one that opens this Worker only. Names only, never a value, in this public repository.
+
+At Vercel the values are "sensitive": they can be replaced there, but nobody can read them. So look in `.env.local` in the project's folder on the Mac first, then in the vault. What isn't in either:
+
+| Value | Without the old one |
+|---|---|
+| `GATE_SECRET` | Make a new long random one. It signs the 90-day sign-in, so every phone has to unlock once more: Lucy's by opening her link, others with the passcode |
+| `GATE_LINK_KEY` | Make a new random one of at least 24 characters. Lucy's saved link and her Shortcut stop until both have it |
+| `GATE_PASSCODE` | Choose a new one, six digits, and tell whoever adds birds |
+| `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | Read them at Supabase, in the project's API settings. It has to be the shared Belly project, not the old one that only had the birds. Don't replace the key there: other sites use it too |
+| `GEMINI_API_KEY` | Make another one in Google AI Studio |
+
+New gate values cost Lucy nothing extra: her sign-in and her link belong to `lucys-birds.vercel.app`, so she needs a new link for `birds.lesmith.me` anyway (step 6).
+New ones go on the Worker only. Vercel keeps its own until it is deleted, and her old link works there until then.
 
 ## What Hover has today
 
@@ -63,7 +82,7 @@ A chat on Whale's Mac does all of it, except step 4. Nothing before step 5 chang
    Run them in the background and allow 25 minutes each. Without `--go` a line only looks. "Not moved" means it went back by itself. For `www` that is most likely the certificate, which can take
    [up to a day](https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/enable-universal-ssl/): try again later. The others refuse until `www` is right.
    "This key doesn't show lesmith.me": the shared key isn't allowed there. Then the Mac program has to run the same `move` with its sign-in.
-6. Lucy's saved link and her Shortcut have to say `birds.lesmith.me`, not `lucys-birds.vercel.app`. Is there mail (see above)? Send one.
+6. Lucy's saved link and her Shortcut have to say `birds.lesmith.me`, not `lucys-birds.vercel.app`, with the `GATE_LINK_KEY` the Worker has. She opens the new link once and is signed in for 90 days. Is there mail (see above)? Send one.
 7. After two quiet weeks, in this order: delete the record `*`, or anyone could take such a name at Vercel for themselves. Then the Vercel projects `lucys-birds` and `lessmith-home`.
    Remove no database connection there before it is clear who owns the database.
 
