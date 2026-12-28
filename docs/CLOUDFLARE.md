@@ -76,10 +76,25 @@ At Cloudflare all of these are **not proxied** at first, so nothing changes with
 
 A chat on Whale's Mac does all of it, except step 4. Nothing before step 5 changes what anybody sees.
 
-1. Test the link key in the vault, see above: the two addresses at Vercel have to say yes. Then the Mac program of whale/roundhouse (`docs/cloudflare-mac-part.md` there) makes the empty Worker with `make lucys-birds`: the Durable Object `Drawing` (migration `v1`) and the six
-   values, then GitHub's key. It doesn't replace a value the Worker has already, so a new passcode and its new `GATE_SECRET` go into the vault first.
-   Then it adds `lesmith.me` to Cloudflare (free plan) with exactly the records above. The routes come later, in step 5.
+1. Test the link key in the vault, see above: the two addresses at Vercel have to say yes.
+
+   **The new passcode and its new `GATE_SECRET` go into the vault, and to Vercel too,** before the move or together with it. `lucys-birds.vercel.app` stays until step 7, and until then the old passcode would go on opening it.
+   Pull request #8 has the line for it under "When the passcode changes". It only counts once its publishing line has run after that, because a version at Vercel keeps the values it was published with. For the same reason a rollback there brings the old passcode back.
+
+   Maybe #8 was published with the new ones already. Then this is done. The vault shows when `GATE_SECRET` was last changed. If that was for the new passcode, this says whether Vercel runs with it. Nobody types a code, and nothing is added, removed or shown.
+   With `GATE_SECRET` from the vault, it makes a pass that is good for one minute:
+
+       pass=$(node -e 'const t = `${Date.now() + 60000}`; console.log(`${t}.${require("crypto").createHmac("sha256", process.env.GATE_SECRET).update(t).digest("hex")}`)') &&
+       case $(printf 'cookie: lb_pass=%s' "$pass" | curl -s -o /dev/null -w '%{http_code}' -H @- "https://lucys-birds.vercel.app/api/species?q=x") in
+         200) echo "yes";; 401) echo "no, not yet";; *) echo "can't tell";; esac
+
+   The line in #8 sets the passcode first and the secret only after it, so a yes stands for both.
+
+   Then the Mac program of whale/roundhouse (`docs/cloudflare-mac-part.md` there) makes the empty Worker with `make lucys-birds`: the Durable Object `Drawing` (migration `v1`) and the six
+   values, then GitHub's key. It doesn't replace a value the Worker has already, so the new passcode and secret have to be in the vault before.
+   After that it adds `lesmith.me` to Cloudflare (free plan) with exactly the records above. The routes come later, in step 5.
 2. Merge into `feat/upload-first-rebuild`. The live site at Vercel stays as it is: from this branch Vercel only makes previews. The run has to end with "Live from …", and the link key's test has to say yes for the trial address too. Open the trial address on a phone: the birds, one bird, the map, and that "add" asks for the code.
+   Is GitHub's key not there yet? Then the run only tests, and ends green with the notice "Nothing was published". Once the key is there, run it again, with the lines under "Going back".
 3. Compare both sides, with the two name servers that Cloudflare gave the domain. **Only "THE SAME" is a go.** "CAN'T TELL" means that this network answers in the servers' place: use another one, such as a phone's.
 
        node cloudflare/dns.mjs <first>.ns.cloudflare.com <second>.ns.cloudflare.com
