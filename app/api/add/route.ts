@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { RECORDINGS_BUCKET, serviceClient } from "@/lib/supabase";
 import { findSpecies } from "@/lib/species";
 import { generateBirdArt } from "@/lib/generated-art";
+import { coarsePlace, toGrid } from "@/lib/grid";
 
 // Add a bird to the collection, and if a song came with it, hand back a
 // one-time link to upload it straight to storage.
@@ -53,6 +54,8 @@ export async function POST(request: Request) {
     );
   }
 
+  const place = coarsePlace(body.place);
+
   const supabase = serviceClient();
 
   const { data: existing } = await supabase
@@ -71,12 +74,12 @@ export async function POST(request: Request) {
         com_name: species.com,
         // Only overwrite a location when one was actually supplied, so
         // re-adding a bird to attach a song doesn't wipe where she found it.
+        // Rounded here, whatever the phone sent: the database never holds the
+        // exact spot.
         ...(Number.isFinite(body.lat) && Number.isFinite(body.lon)
-          ? { lat: body.lat, lon: body.lon }
+          ? { lat: toGrid(body.lat as number), lon: toGrid(body.lon as number) }
           : {}),
-        ...(body.place?.trim()
-          ? { place: body.place.trim().slice(0, 120) }
-          : {}),
+        ...(place ? { place } : {}),
       },
       { onConflict: "sci_name" },
     )
