@@ -22,7 +22,7 @@ pnpm illustrations   # only if public/illustrations is missing
 pnpm dev             # http://localhost:3000
 ```
 
-`.env.local` already exists locally and is gitignored. If it's ever lost, `.env.example` lists every variable; the Supabase values come from the project's API settings, and `GATE_PASSCODE` is a setting of the Vercel project `lucys-birds`, where it can be replaced but not read. If it isn't in the vault either, choose a new one.
+`.env.local` already exists locally and is gitignored. If it's ever lost, `.env.example` lists every variable; the Supabase values come from the project's API settings, and `GATE_PASSCODE` is a setting of the Vercel project `lucys-birds`, where it can be replaced but not read. If it isn't in the vault either, choose a new one. A new passcode needs a new `GATE_SECRET` too, or phones that are signed in stay so for up to 90 days. `GATE_LINK_KEY` stays as it is: then Lucy's saved link goes on working, and she only opens it once to be signed in again.
 
 ## Links you'll want
 

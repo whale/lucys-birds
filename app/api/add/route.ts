@@ -75,39 +75,58 @@ export async function POST(request: Request) {
   const place = coarsePlace(typed);
 
   const supabase = serviceClient();
+  const where = {
+    ...(located
+      ? { lat: toGrid(body.lat as number), lon: toGrid(body.lon as number) }
+      : {}),
+    ...(place ? { place } : {}),
+  };
 
-  const { data: existing } = await supabase
-    .from("birds")
-    .select("id, art_url")
-    .eq("sci_name", species.sci)
-    .maybeSingle();
-
-  // A bird is on the list once. Adding it again is not an error — she may just
-  // be coming back to attach a song — so return the existing row either way.
-  const { data: bird, error } = await supabase
+  // A bird is on the list once. The database decides who made it, also when two
+  // ask at the same moment: only one of them gets the new row back.
+  const { data: made, error: addError } = await supabase
     .from("birds")
     .upsert(
       {
         sci_name: species.sci,
         com_name: species.com,
-        // Only overwrite a location when one was actually supplied, so
-        // re-adding a bird to attach a song doesn't wipe where she found it.
-        // Rounded here, whatever the phone sent.
-        ...(located
-          ? { lat: toGrid(body.lat as number), lon: toGrid(body.lon as number) }
-          : {}),
-        ...(place ? { place } : {}),
+        ...where,
+        ...(species.art ? {} : { art_status: "generating" }),
       },
-      { onConflict: "sci_name" },
+      { onConflict: "sci_name", ignoreDuplicates: true },
     )
-    .select("id, com_name, art_url")
-    .single();
+    .select("id");
+  const madeHere = Boolean(made?.length);
+
+  // Adding it again is not an error — she may just be coming back to attach a
+  // song. Only overwrite a location when one was actually supplied, so that
+  // doesn't wipe where she found it.
+  const row = "id, com_name, art_url, art_status, added_at";
+  const { data: bird, error } = addError
+    ? { data: null, error: addError }
+    : !madeHere && Object.keys(where).length > 0
+      ? await supabase.from("birds").update(where).eq("sci_name", species.sci).select(row).single()
+      : await supabase.from("birds").select(row).eq("sci_name", species.sci).single();
 
   if (error || !bird) {
     console.error("bird upsert failed", error);
     return NextResponse.json(
       { error: "That didn't save. Check your signal and try again." },
       { status: 502 },
+    );
+  }
+
+  // Somebody is having it drawn at this moment. A second drawing would only get
+  // in the way of the first. After five minutes that one has given up.
+  if (
+    !madeHere &&
+    !bird.art_url &&
+    bird.art_status === "generating" &&
+    Date.now() - Date.parse(bird.added_at) < 5 * 60_000
+  ) {
+    return NextResponse.json(
+      { error: "That bird is being drawn right now. Give it two minutes, then look at the collection." },
+      { status: 409 },
     );
   }
 
@@ -125,9 +144,10 @@ export async function POST(request: Request) {
     } catch (cause) {
       console.error("bird illustration generation failed", cause);
       // If this request created the bird, keep the collection clean rather than
-      // publishing a half-created record. Existing rows remain so they can be
-      // repaired without losing their location or recordings.
-      if (!existing) await supabase.from("birds").delete().eq("id", bird.id);
+      // publishing a half-created record, unless somebody else has finished it
+      // meanwhile. Existing rows remain so they can be repaired without losing
+      // their location or recordings.
+      if (madeHere) await supabase.from("birds").delete().eq("id", bird.id).is("art_url", null);
       return NextResponse.json(
         { error: cause instanceof Error ? cause.message : "The illustration could not be created." },
         { status: 502 },

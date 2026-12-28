@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { ILLUSTRATIONS_BUCKET, RECORDINGS_BUCKET, serviceClient } from "@/lib/supabase";
 import { isCorrectPasscode } from "@/lib/gate";
 import { ebirdUrl, wikipediaUrl } from "@/lib/species-paths";
+import { refuseTry } from "@/lib/tries";
 
 // Detail for one bird, for the slide-in tray. Public — the whole site is.
 
@@ -79,23 +80,10 @@ export async function GET(
   });
 }
 
-function callerIp(request: Request): string {
-  const real = request.headers.get("x-real-ip");
-  if (real) return real.trim();
-  const hops = request.headers.get("x-forwarded-for")?.split(",").map((hop) => hop.trim()).filter(Boolean);
-  return hops?.at(-1) ?? "unknown";
-}
-
 export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ sci: string }> },
 ) {
-  const supabase = serviceClient();
-  const ip = callerIp(request);
-  const { data: blocked, error: blockError } = await supabase.rpc("unlock_is_blocked", { p_ip: ip });
-  if (blockError) return NextResponse.json({ error: "Can't check that right now. Try again in a moment." }, { status: 503 });
-  if (blocked) return NextResponse.json({ error: "Too many tries. Wait a few minutes and try again." }, { status: 429 });
-
   let passcode = "";
   try {
     passcode = String((await request.json()).passcode ?? "");
@@ -103,9 +91,11 @@ export async function DELETE(
     return NextResponse.json({ error: "Enter the six-digit code." }, { status: 400 });
   }
   const correct = /^\d{6}$/.test(passcode) && isCorrectPasscode(passcode);
-  await supabase.from("unlock_attempts").insert({ ip, ok: correct });
+  const refused = await refuseTry(request, correct);
+  if (refused) return refused;
   if (!correct) return NextResponse.json({ error: "That's not the right code." }, { status: 401 });
 
+  const supabase = serviceClient();
   const sciSlug = (await params).sci.toLowerCase();
   const { data: birds, error: lookupError } = await supabase
     .from("birds")
