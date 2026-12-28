@@ -4,7 +4,7 @@
 `birds.lesmith.me` is this Next.js app, built by `@opennextjs/cloudflare`; `lesmith.me` is the folder `lessmith-site/`, file for file;
 `www.lesmith.me` leads on to it. The database, the songs and the drawn pictures stay at Supabase.
 
-**What is live at Vercel** (looked up 2026-12-28): the birds are commit `d16aa6d` of `chore/move-db-to-belly`, published by hand on 2026-11-09, and pull request #8 on top once that is published. `lesmith.me` is `lessmith-site/` as it is here.
+**What is live at Vercel** (looked up 2026-12-28): the birds are commit `d16aa6d` of `chore/move-db-to-belly`, published by hand on 2026-11-09, and pull request #8 on top once that is published (merged as `b98886c`; its description has the line, and how to see whether it is out). `lesmith.me` is `lessmith-site/` as it is here.
 The move changes nothing visitors see. The motion system (`306ce69`) never went live, so it waits on `feat/motion-system` and isn't in here.
 
 **Nobody merges anything into `avian-visitors`.** It is Vercel's production branch: whatever builds there replaces the live site by itself. The two builds there so far failed (2026-11-02 and 2026-11-17), and that is
@@ -26,9 +26,9 @@ At Vercel the values are "sensitive": they can be replaced there, but nobody can
 
 | Value | Where from |
 |---|---|
-| `GATE_LINK_KEY` | **The one in use has to stay**, or Lucy's saved link and her Shortcut stop. The vault has one ("lucys-birds - GATE_LINK_KEY"), and so may `.env.local` in the project's folder on the Mac. The test below says whether it is the right one |
-| `GATE_PASSCODE` | A new one, six digits |
-| `GATE_SECRET` | A new long random one, always together with a new passcode. It signs the 90-day sign-in: with the old one, whoever is signed in stays so for up to 90 days, new passcode or not |
+| `GATE_LINK_KEY` | The vault, "lucys-birds - GATE_LINK_KEY". **The one in use has to stay**, or Lucy's saved link and her Shortcut stop. The test below says whether it is the right one |
+| `GATE_SECRET` | The vault, "lucys-birds - GATE_SECRET". With a new passcode, put a new long random one there first. It signs the 90-day sign-in: with the old one, whoever is signed in stays so for up to 90 days, new passcode or not |
+| `GATE_PASSCODE` | The vault, "lucys-birds - GATE_PASSCODE". A new one, six digits |
 | `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY` | `.env.local`, or Supabase, in the project's API settings. It has to be the shared Belly project, not the old one that only had the birds. Don't replace the key there: other sites use it too |
 | `GEMINI_API_KEY` | `.env.local`, or another one from Google AI Studio |
 
@@ -38,7 +38,7 @@ At Vercel the values are "sensitive": they can be replaced there, but nobody can
       case $(printf 'x-lb-key: %s' "$GATE_LINK_KEY" | curl -s -o /dev/null -w '%{http_code}' -H @- "https://$host/api/species?q=x") in
         200) echo "$host: yes";; 401) echo "$host: no";; *) echo "$host: can't tell";; esac; done
 
-A "yes" at the first two means it is the key in Lucy's link. The third says the same once the Worker has its values, and it has to say yes before any address moves.
+A "yes" at the first two means it is the key in Lucy's link. The third can only say so once the birds are published there (step 2 of the move), and it has to before any address moves.
 If it is "no" at Vercel, the key in use is only in Lucy's link itself: take it from there.
 
 **What Lucy notices of a new passcode:** she is signed out once. She opens her saved link and is signed in again, without typing anything. Her Shortcut goes on as before. Only for removing a bird does she need the new passcode.
@@ -76,25 +76,24 @@ At Cloudflare all of these are **not proxied** at first, so nothing changes with
 
 A chat on Whale's Mac does all of it, except step 4. Nothing before step 5 changes what anybody sees.
 
-1. The Mac program of whale/roundhouse (`docs/cloudflare-mac-part.md` there) makes the empty Worker `lucys-birds` with the Durable Object `Drawing` (migration `v1`), its six
-   values, and GitHub's key. Then it adds `lesmith.me` to Cloudflare (free plan) with exactly the records above, and the routes `lesmith.me/*`, `www.lesmith.me/*`
-   and `birds.lesmith.me/*` to the Worker. A route does nothing while its record isn't proxied.
-2. Merge into `feat/upload-first-rebuild`. The live site at Vercel stays as it is: from this branch Vercel only makes previews. The run has to end with "Live from …". Open the trial address on a phone: the birds, one bird, the map, and that "add" asks for the code.
+1. Test the link key in the vault, see above: the two addresses at Vercel have to say yes. Then the Mac program of whale/roundhouse (`docs/cloudflare-mac-part.md` there) makes the empty Worker with `make lucys-birds`: the Durable Object `Drawing` (migration `v1`) and the six
+   values, then GitHub's key. It doesn't replace a value the Worker has already, so a new passcode and its new `GATE_SECRET` go into the vault first.
+   Then it adds `lesmith.me` to Cloudflare (free plan) with exactly the records above. The routes come later, in step 5.
+2. Merge into `feat/upload-first-rebuild`. The live site at Vercel stays as it is: from this branch Vercel only makes previews. The run has to end with "Live from …", and the link key's test has to say yes for the trial address too. Open the trial address on a phone: the birds, one bird, the map, and that "add" asks for the code.
 3. Compare both sides, with the two name servers that Cloudflare gave the domain. **Only "THE SAME" is a go.** "CAN'T TELL" means that this network answers in the servers' place: use another one, such as a phone's.
 
        node cloudflare/dns.mjs <first>.ns.cloudflare.com <second>.ns.cloudflare.com
 
 4. **Whale, at hover.com:** open `lesmith.me`, "Nameservers" on the left, "Edit", put the two from step 3 in place of `ns1.hover.com` and `ns2.hover.com`, "Save nameservers". Leave the DNS records there as they are.
    This has to happen within 28 days of step 1, or Cloudflare [deletes the domain again](https://developers.cloudflare.com/dns/zone-setups/reference/domain-status/).
-5. When Cloudflare says the domain is active (minutes, or up to a day), one address after the other. Each has to end with "answers from Cloudflare":
+5. When Cloudflare says the domain is active (minutes, or up to a day), one address after the other, with the Mac program's `lucy-address`. In whale/roundhouse, `scripts/mac-part`:
 
-       KEYS_FILE=$HOME/.claude/scripts/global.env.op ~/.claude/scripts/with-keys node cloudflare/switch.mjs cloudflare www.lesmith.me --go
-       KEYS_FILE=$HOME/.claude/scripts/global.env.op ~/.claude/scripts/with-keys node cloudflare/switch.mjs cloudflare birds.lesmith.me --go
-       KEYS_FILE=$HOME/.claude/scripts/global.env.op ~/.claude/scripts/with-keys node cloudflare/switch.mjs cloudflare lesmith.me --go
+       ~/.claude/scripts/with-keys node mac-part.mjs lucy-address <full path of this folder> www.lesmith.me
 
-   Run them in the background and allow 25 minutes each. Without `--go` a line only looks. "Not moved" means it went back by itself. For `www` that is most likely the certificate, which can take
+   Without another word it only says what it would do, and which word after Whale's yes makes it do it. Then the same for `birds.lesmith.me`, and last for `lesmith.me`.
+   It makes the route `<address>/*` to the Worker and runs `cloudflare/switch.mjs` from here, with a key for `lesmith.me` only that ends after an hour. This folder has to be exactly `feat/upload-first-rebuild`.
+   Run it in the background and allow an hour. It has to say "answers from Cloudflare". "Not moved" means it went back by itself. For `www` that is most likely the certificate, which can take
    [up to a day](https://developers.cloudflare.com/ssl/edge-certificates/universal-ssl/enable-universal-ssl/): try again later. The others refuse until `www` is right.
-   "This key doesn't show lesmith.me": the shared key isn't allowed there. Then the Mac program has to run the same `move` with its sign-in.
 6. Lucy's saved link and her Shortcut have to say `birds.lesmith.me`, not `lucys-birds.vercel.app`, with the same key. She opens the new link once and is signed in for 90 days. Is there mail (see above)? Send one.
 7. After two quiet weeks, in this order: delete the record `*`, or anyone could take such a name at Vercel for themselves. Then the Vercel projects `lucys-birds` and `lessmith-home`.
    Remove no database connection there before it is clear who owns the database.
@@ -106,9 +105,11 @@ A chat on Whale's Mac does all of it, except step 4. Nothing before step 5 chang
       gh run list -R whale/lucys-birds -w "Publish on Cloudflare" -e push
       gh run rerun <its number> -R whale/lucys-birds
 
-- **An address, to Vercel,** until it says "answers from Vercel". The same for the others. It is one database, so nothing is lost:
+- **An address, to Vercel:** the line from step 5 with `back` after the address, until it says "answers from Vercel". The same for the others. It is one database, so nothing is lost:
 
-      KEYS_FILE=$HOME/.claude/scripts/global.env.op ~/.claude/scripts/with-keys node cloudflare/switch.mjs vercel birds.lesmith.me --go
+      ~/.claude/scripts/with-keys node mac-part.mjs lucy-address <full path of this folder> birds.lesmith.me back
+
+  If it asks for `sign-in` first, Whale has to approve once more. Quicker by hand, at Cloudflare: `lesmith.me`, "DNS", "Records", "Edit" at that address, turn "Proxy status" off, so that it says "DNS only", "Save".
 
 - **The name servers:** `ns1.hover.com` and `ns2.hover.com` again at Hover. That can take a day or two to reach everyone, so the addresses go back first.
 

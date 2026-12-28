@@ -1,5 +1,5 @@
-// Moves one address to Cloudflare, or back to Vercel: "proxied" on or off for its one DNS record. A chat runs it on Whale's
-// Mac, in this folder, when lesmith.me is active at Cloudflare (docs/CLOUDFLARE.md, "The move"):
+// Moves one address to Cloudflare, or back to Vercel: "proxied" on or off for its one DNS record. The Mac program of
+// whale/roundhouse runs it as "lucy-address", with a key that ends after an hour (docs/CLOUDFLARE.md, "The move"):
 //   node cloudflare/switch.mjs cloudflare www.lesmith.me --go
 //   node cloudflare/switch.mjs vercel birds.lesmith.me --go
 // Without --go it only looks and says what it would do. With it, it looks at the result like a stranger, and a move to
@@ -74,7 +74,7 @@ export async function move({ to, host, go, cloudflare, ask, say, wait, clock = D
       if (!done && missing === "yes") say(`Cloudflare didn't confirm the way back (${why}). Trying again.`);
       return (missing = done ? "" : why);
     });
-    return missing ? `Cloudflare NEVER confirmed the way back (${missing}), so people may still get the Worker. Run this with "vercel ${host} --go" now, until it says "answers from Vercel".`
+    return missing ? `Cloudflare NEVER confirmed the way back (${missing}), so visitors of ${host} may still get the Worker. Give it back again now, until it says "answers from Vercel" (docs/CLOUDFLARE.md, "Going back").`
       : wrong && `${host} is set back to Vercel, but ${wrong}. Look at it now.`;
   };
 

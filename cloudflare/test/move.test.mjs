@@ -139,7 +139,7 @@ test("a move that isn't right goes back by itself, however often that takes", as
     }
   }
   const never = await moving({ real: { "/": { status: 503 } }, answer: (proxied) => proxied || "refused" });
-  assert.match(never.end, /^NOT RIGHT.*NEVER confirmed the way back.*vercel birds\.lesmith\.me --go/);
+  assert.match(never.end, /^NOT RIGHT.*NEVER confirmed the way back.*visitors of birds\.lesmith\.me may still get.*Give it back again now/);
 });
 test("nothing changes when something isn't as expected", async () => {
   const all = RECORDS.map((r, i) => ({ id: `r${i}`, ...r, proxied: r.name === WWW })), other = (content) => all.map((r) => (r.name === BIRDS ? { ...r, content } : r));
