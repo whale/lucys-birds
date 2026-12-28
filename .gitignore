@@ -61,6 +61,8 @@ avian/assets/_legacy/
 # --- Lucy's Birds: Next.js app ---
 node_modules/
 .next/
+.open-next/
+.wrangler/
 out/
 next-env.d.ts
 *.tsbuildinfo

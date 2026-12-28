@@ -1,0 +1,14 @@
+{
+  "project": "lucys-birds",
+  "secrets": [
+    { "name": "SUPABASE_URL", "from": "Vercel project lucys-birds, or .env.local on the Mac" },
+    { "name": "SUPABASE_SERVICE_ROLE_KEY", "from": "Vercel project lucys-birds, or .env.local on the Mac" },
+    { "name": "GATE_SECRET", "from": "Vercel project lucys-birds", "note": "The same as there, or every phone that is unlocked has to unlock again" },
+    { "name": "GATE_LINK_KEY", "from": "Vercel project lucys-birds", "note": "The same as there, or Lucy's saved link and her Shortcut stop" },
+    { "name": "GATE_PASSCODE", "from": "Vercel project lucys-birds" },
+    { "name": "GEMINI_API_KEY", "from": "Vercel project lucys-birds, or .env.local on the Mac" }
+  ],
+  "github": [
+    { "name": "CLOUDFLARE_API_TOKEN", "from": "made by the Mac program of whale/roundhouse", "note": "Opens the Worker lucys-birds and nothing else. The only key in GitHub" }
+  ]
+}

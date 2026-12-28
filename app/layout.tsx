@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import "./globals.css";
 
 const SITE =
-  process.env.NEXT_PUBLIC_SITE_URL ?? "https://lucys-birds.vercel.app";
+  process.env.NEXT_PUBLIC_SITE_URL ?? "https://birds.lesmith.me";
 
 export const metadata: Metadata = {
   // Makes the share card and icons resolve to absolute URLs, which is what

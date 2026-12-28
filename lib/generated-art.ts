@@ -1,6 +1,7 @@
 import { serviceClient } from "./supabase";
 import { slug } from "./species-paths";
-import sharp from "sharp";
+import { cutout } from "./cutout";
+import { ownFile } from "./own-file";
 
 const BUCKET = "illustrations";
 const MODEL = "gemini-3.1-flash-image";
@@ -22,7 +23,7 @@ function requiredKey(): string {
 async function styleReferences(origin: string): Promise<Reference[]> {
   const references = await Promise.all(
     STYLE_REFERENCES.map(async (file) => {
-      const response = await fetch(`${origin}/illustrations/${file}`);
+      const response = await ownFile(origin, `/illustrations/${file}`);
       if (!response.ok) return null;
       return {
         mimeType: response.headers.get("content-type") ?? "image/png",
@@ -38,7 +39,7 @@ async function generatePose(
   comName: string,
   pose: Pose,
   references: Reference[],
-): Promise<{ bytes: Buffer; mimeType: string }> {
+): Promise<Buffer> {
   const poseDirection =
     pose === "perched"
       ? "Show the bird in a natural standing or perched profile pose, with the entire body, feet, beak, and tail visible. Do not include a branch."
@@ -110,84 +111,18 @@ Use a transparent background if possible; otherwise use a perfectly clean near-w
     throw new Error("The illustration service returned no image. Please try again.");
   }
 
-  return {
-    bytes: Buffer.from(image.inlineData.data, "base64"),
-    mimeType: image.inlineData.mimeType ?? "image/png",
-  };
-}
-
-/**
- * Gemini sometimes renders a pale checkerboard instead of returning real
- * transparency. Remove only the near-white area connected to an outside edge,
- * so white plumage inside the bird is preserved. The result is also trimmed and
- * resized to the same web dimensions as the bundled illustrations.
- */
-async function cleanCutout(image: {
-  bytes: Buffer;
-  mimeType: string;
-}): Promise<{ bytes: Buffer; mimeType: "image/png" }> {
-  const decoded = sharp(image.bytes).ensureAlpha();
-  const { data, info } = await decoded.raw().toBuffer({ resolveWithObject: true });
-  const { width, height, channels } = info;
-  const seen = new Uint8Array(width * height);
-  const queue = new Int32Array(width * height);
-  let read = 0;
-  let write = 0;
-
-  const isBackground = (pixel: number) => {
-    const offset = pixel * channels;
-    if (data[offset + 3] === 0) return true;
-    const r = data[offset];
-    const g = data[offset + 1];
-    const b = data[offset + 2];
-    return Math.min(r, g, b) >= 225 && Math.max(r, g, b) - Math.min(r, g, b) <= 22;
-  };
-  const add = (pixel: number) => {
-    if (pixel < 0 || pixel >= seen.length || seen[pixel] || !isBackground(pixel)) return;
-    seen[pixel] = 1;
-    queue[write++] = pixel;
-  };
-
-  for (let x = 0; x < width; x += 1) {
-    add(x);
-    add((height - 1) * width + x);
-  }
-  for (let y = 0; y < height; y += 1) {
-    add(y * width);
-    add(y * width + width - 1);
-  }
-
-  while (read < write) {
-    const pixel = queue[read++];
-    const x = pixel % width;
-    if (x > 0) add(pixel - 1);
-    if (x < width - 1) add(pixel + 1);
-    if (pixel >= width) add(pixel - width);
-    if (pixel < width * (height - 1)) add(pixel + width);
-  }
-
-  for (let pixel = 0; pixel < seen.length; pixel += 1) {
-    if (seen[pixel]) data[pixel * channels + 3] = 0;
-  }
-
-  const bytes = await sharp(data, { raw: info })
-    .trim({ background: { r: 0, g: 0, b: 0, alpha: 0 } })
-    .resize(600, 600, { fit: "inside", withoutEnlargement: true })
-    .png({ compressionLevel: 9 })
-    .toBuffer();
-  return { bytes, mimeType: "image/png" };
+  return Buffer.from(image.inlineData.data, "base64");
 }
 
 async function upload(
   sciName: string,
   pose: Pose,
-  image: { bytes: Buffer; mimeType: string },
+  image: Uint8Array,
 ): Promise<string> {
-  const extension = image.mimeType.includes("jpeg") ? "jpg" : "png";
-  const path = `generated/${slug(sciName)}${pose === "in-flight" ? "-2" : ""}.${extension}`;
+  const path = `generated/${slug(sciName)}${pose === "in-flight" ? "-2" : ""}.png`;
   const supabase = serviceClient();
-  const { error } = await supabase.storage.from(BUCKET).upload(path, image.bytes, {
-    contentType: image.mimeType,
+  const { error } = await supabase.storage.from(BUCKET).upload(path, image, {
+    contentType: "image/png",
     cacheControl: "31536000",
     upsert: true,
   });
@@ -221,10 +156,7 @@ export async function generateBirdArt({
       generatePose(sciName, comName, "perched", references),
       generatePose(sciName, comName, "in-flight", references),
     ]);
-    const [perched, flight] = await Promise.all([
-      cleanCutout(perchedRaw),
-      cleanCutout(flightRaw),
-    ]);
+    const [perched, flight] = [cutout(perchedRaw), cutout(flightRaw)];
     const [artUrl, flightArtUrl] = await Promise.all([
       upload(sciName, "perched", perched),
       upload(sciName, "in-flight", flight),

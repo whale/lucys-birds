@@ -1,0 +1,27 @@
+// The one Worker behind birds.lesmith.me and lesmith.me (docs/CLOUDFLARE.md).
+// The addresses aren't here on purpose: with them, any `wrangler deploy` would move the sites. cloudflare/switch.mjs moves them.
+{
+  "$schema": "./node_modules/wrangler/config-schema.json",
+  "name": "lucys-birds",
+  "account_id": "24387103e95fc7d07b19f659c2ac3981",
+  "main": "cloudflare/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  // The pictures and Next.js' hashed files come without the Worker. Anything else, a new file in public/ too, goes through it.
+  "assets": {
+    "directory": ".open-next/assets",
+    "binding": "ASSETS",
+    "html_handling": "none",
+    "not_found_handling": "none",
+    "run_worker_first": ["/*", "!/_next/static/*", "!/illustrations/*", "!/portraits/*"]
+  },
+  "durable_objects": { "bindings": [{ "name": "DRAWING", "class_name": "Drawing" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Drawing"] }],
+  "version_metadata": { "binding": "CF_VERSION" },
+  // What the app itself logs. Not every request: Lucy's link has her key in it.
+  "observability": { "enabled": true, "logs": { "enabled": true, "invocation_logs": false } },
+  // The trial address, and the one every publish is looked at.
+  "workers_dev": true,
+  "preview_urls": false,
+  "send_metrics": false
+}

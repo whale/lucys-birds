@@ -18,7 +18,7 @@ async function lookup(title: string): Promise<string | null> {
         // Wikipedia's policy requires a descriptive User-Agent; without one it
         // throttles, and from a shared serverless IP that means silence.
         headers: {
-          "User-Agent": "LucysBirds/1.0 (https://lucys-birds.vercel.app)",
+          "User-Agent": "LucysBirds/1.0 (https://birds.lesmith.me)",
         },
         next: { revalidate: 86400 },
       },
