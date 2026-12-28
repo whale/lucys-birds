@@ -53,17 +53,27 @@ globalThis.fetch = async (input, init) => {
 const { POST } = await import("../app/api/add/route.ts");
 const { GET } = await import("../app/api/location/route.ts");
 
-async function add(where) {
+const send = (where) => {
   stored = undefined;
-  const response = await POST(
+  return POST(
     new Request("https://birds.invalid/api/add", {
       method: "POST",
       body: JSON.stringify({ sciName: "Cyanocitta cristata", comName: "Blue Jay", ...where }),
     }),
   );
-  assert.equal(response.status, 200);
+};
+
+async function add(where) {
+  assert.equal((await send(where)).status, 200, JSON.stringify(where));
   assert.ok(stored, "nothing was written");
   return stored;
+}
+
+async function refused(where) {
+  const response = await send(where);
+  assert.equal(response.status, 400, JSON.stringify(where));
+  assert.equal(stored, undefined, "it was written all the same");
+  return (await response.json()).error;
 }
 
 async function nameOf(lat, lon) {
@@ -84,28 +94,60 @@ test("coordinates are stored on the grid, whatever the phone sends", async () =>
   }
 });
 
+test("a location outside the world is refused", async () => {
+  for (const [lat, lon] of [[200, 12.3], [12.3, 200], [-90.1, 0], [12.3, null], ["12.34567", "-45.67891"]]) {
+    assert.match(await refused({ lat, lon }), /didn't come through/);
+  }
+  for (const query of ["lat=200&lon=12.3", "lat=12.3&lon=-200", "lat=x&lon=1"]) {
+    asked = undefined;
+    assert.equal((await GET(new Request(`https://birds.invalid/api/location?${query}`))).status, 400);
+    assert.equal(asked, undefined);
+  }
+});
+
+test("a link, a map code or a street address is refused, with one friendly sentence", async () => {
+  for (const typed of [
+    "https://maps.invalid/?q=12.34567,-45.67891",
+    "maps.app.invalid/AbCdEf",
+    "Sampletown maps.invalid?ll=12.34567,-45.67891",
+    "www.maps.invalid",
+    "///sample.sample.sample",
+    "87G8+2X Sampletown, Samplestate",
+    `12°20'44.4"N 45°40'44.1"W`,
+    "N12 20.740, W45 40.735",
+    "behind 12 Sample Street in Sampletown",
+    "12 Sample Street, Sampletown, Samplestate 01234, USA",
+    "Sampletown, 12b sample st.",
+    "12345 Sample Rd",
+    "Sample Lane 12",
+    "12 Broadsample, Sampletown",
+  ]) {
+    assert.match(await refused({ place: typed }), /^Just the town and state, please/);
+  }
+});
+
 test("a place name is stored no finer than a town", async () => {
   for (const [typed, kept] of [
     ["12.34567, -45.67891", "12.3, -45.7"],
-    ["12.34567 -45.67891", undefined],
-    [`12°20'44.4"N 45°40'44.1"W`, undefined],
-    ["N12 20.740, W45 40.735", undefined],
-    ["87G8+2X Sampletown, Samplestate", "Sampletown, Samplestate"],
-    ["https://maps.invalid/?q=12.34567,-45.67891", undefined],
-    ["12 Example Street, Sampletown, Samplestate 01234, USA", "Sampletown, Samplestate"],
-    ["12 Example Street", undefined],
-    ["12 Example Place, Sampletown", "Sampletown"],
-    ["Example Street Apt 2, Sampletown", "Sampletown"],
-    ["Example Rd. NW, Sampletown", "Sampletown"],
-    ["Old Quarter, Sampletown, Samplestate", "Sampletown, Samplestate"],
+    ["12.34567 -45.67891", "12.3 -45.7"],
+    ["Old Quarter, Sampletown, Samplestate, USA", "Sampletown, Samplestate"],
     ["Sampletown, Samplestate 01234-5678", "Sampletown, Samplestate"],
+    ["Sampletown, CT 01234", "Sampletown, CT"],
   ]) {
     assert.equal((await add({ place: typed })).place, kept, typed);
   }
 });
 
 test("ordinary names stay as she typed them", async () => {
-  for (const name of ["Sampletown, Samplestate", "St. Sample, Samplestate", "Grandma’s house", "Grandma's place", "2nd Sample Pond", "Sample Pond 2"]) {
+  for (const name of [
+    "Sampletown, Samplestate",
+    "St. Sample, Samplestate",
+    "Grandma’s house",
+    "Grandma's place",
+    "Pier 39 park",
+    "2nd Sample Pond",
+    "Sample Pond 2",
+  ]) {
     assert.equal((await add({ place: name })).place, name);
   }
 });

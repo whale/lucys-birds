@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { toGrid } from "@/lib/grid";
+import { onEarth, toGrid } from "@/lib/grid";
 
 // Names the town nearest to a point on the 0.1-degree grid. The exact spot is
 // rounded away before anything else happens, so neither the map service nor the
@@ -10,7 +10,7 @@ export async function GET(request: Request) {
   const lat = toGrid(Number(url.searchParams.get("lat")));
   const lon = toGrid(Number(url.searchParams.get("lon")));
 
-  if (!Number.isFinite(lat) || !Number.isFinite(lon))
+  if (!onEarth(lat, lon))
     return NextResponse.json({ error: "Invalid location." }, { status: 400 });
 
   try {
