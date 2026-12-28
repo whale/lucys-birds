@@ -32,7 +32,7 @@ const MERLIN_LINK = /https?:\/\/(?:www\.)?merlinbirds\.org\/species\/([a-z0-9]+)
 async function speciesFromCode(code: string): Promise<{ sci: string; com: string } | null> {
   try {
     const response = await fetch(`https://merlinbirds.org/species/${encodeURIComponent(code)}`, {
-      headers: { "User-Agent": "LucysBirds/1.0 (https://lucys-birds.vercel.app)" },
+      headers: { "User-Agent": "LucysBirds/1.0 (https://birds.lesmith.me)" },
       next: { revalidate: 604800 },
     });
     if (!response.ok) return null;

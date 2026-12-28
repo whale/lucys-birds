@@ -1,0 +1,14 @@
+{
+  "project": "lucys-birds",
+  "secrets": [
+    { "name": "SUPABASE_URL", "from": ".env.local on the Mac, or the vault. Vercel doesn't show it" },
+    { "name": "SUPABASE_SERVICE_ROLE_KEY", "from": ".env.local on the Mac, or the vault. Vercel doesn't show it" },
+    { "name": "GATE_SECRET", "from": "The vault: lucys-birds - GATE_SECRET. Not Vercel", "note": "With a new passcode a new long random one, or phones stay signed in for up to 90 days" },
+    { "name": "GATE_LINK_KEY", "from": "The vault: lucys-birds - GATE_LINK_KEY. Not Vercel", "note": "Has to be the one in use, or Lucy's saved link and her Shortcut stop. docs/CLOUDFLARE.md has the test" },
+    { "name": "GATE_PASSCODE", "from": "The vault: lucys-birds - GATE_PASSCODE", "note": "A new one, six digits, chosen by Whale" },
+    { "name": "GEMINI_API_KEY", "from": ".env.local on the Mac, or the vault. Vercel doesn't show it" }
+  ],
+  "github": [
+    { "name": "CLOUDFLARE_API_TOKEN", "from": "made by the Mac program of whale/roundhouse", "note": "Opens the Worker lucys-birds and nothing else. The only key in GitHub" }
+  ]
+}

@@ -1,4 +1,5 @@
 import { ImageResponse } from "next/og";
+import { ownFile } from "@/lib/own-file";
 import { serviceClient } from "@/lib/supabase";
 import speciesData from "@/data/species.json";
 
@@ -33,9 +34,7 @@ const slug = (sciName: string) =>
  */
 async function inline(origin: string, sciName: string): Promise<string | null> {
   try {
-    const response = await fetch(
-      `${origin}/illustrations/${slug(sciName)}.png`,
-    );
+    const response = await ownFile(origin, `/illustrations/${slug(sciName)}.png`);
     if (!response.ok) return null;
     const buffer = Buffer.from(await response.arrayBuffer());
     return `data:image/png;base64,${buffer.toString("base64")}`;
@@ -45,7 +44,7 @@ async function inline(origin: string, sciName: string): Promise<string | null> {
 }
 
 const SITE =
-  process.env.NEXT_PUBLIC_SITE_URL ?? "https://lucys-birds.vercel.app";
+  process.env.NEXT_PUBLIC_SITE_URL ?? "https://birds.lesmith.me";
 
 export default async function Image() {
   let birds: Array<{ sci_name: string; art_url: string | null }> = [];

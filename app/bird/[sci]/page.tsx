@@ -50,7 +50,7 @@ async function lookup(title: string): Promise<string | null> {
         // it throttles, which from a shared serverless IP means it mostly just
         // stops answering.
         headers: {
-          "User-Agent": "LucysBirds/1.0 (https://lucys-birds.vercel.app)",
+          "User-Agent": "LucysBirds/1.0 (https://birds.lesmith.me)",
         },
         next: { revalidate: 86400 },
       },

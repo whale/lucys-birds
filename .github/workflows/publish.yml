@@ -1,0 +1,47 @@
+# birds.lesmith.me and lesmith.me on Cloudflare. A pull request is only built and tested. A merge into the branch the site
+# lives on publishes. Without the key it only tests, and says so. To go back: docs/CLOUDFLARE.md.
+name: Publish on Cloudflare
+on:
+  pull_request:
+    branches: [feat/upload-first-rebuild]
+  push:
+    branches: [feat/upload-first-rebuild]
+permissions:
+  contents: read
+concurrency:
+  group: cloudflare-${{ github.event_name == 'pull_request' && github.ref || 'publish' }}
+  # A publish is never stopped halfway through putting a version back.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+jobs:
+  site:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # The upstream project's print-size pictures aren't part of the site.
+          sparse-checkout: |
+            /*
+            !/avian/
+            !/model/
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22.24.0
+      - run: corepack enable && pnpm install --frozen-lockfile --ignore-scripts
+      - name: No place finer than the 0.1-degree grid gets through
+        run: pnpm test
+      - run: pnpm cf:build
+      - name: Test on Cloudflare's own runtime, against made-up services
+        timeout-minutes: 15
+        run: pnpm cf:test
+      - if: github.event_name == 'push'
+        name: Publish, look at the real addresses, go back if it's wrong
+        env:
+          # Opens the Worker lucys-birds and nothing else.
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+        run: node cloudflare/publish.mjs
